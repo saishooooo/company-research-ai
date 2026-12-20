@@ -335,12 +335,15 @@ def _adoption_line(pages):
             r"(?:(?:以上|を超え|超え|超)\s*)?(?:の\s*)?"
             r"(?:社|名|人|箇所|か所|カ所|現場|拠点|施設|店舗)"
         )
-        for raw_line in normalized_body.splitlines():
-            for sentence in re.split(r"(?<=[。！？.!?])\s*", raw_line):
+        # Keep row boundaries for unlabeled counts. Normalizing the whole page
+        # first can join a customer heading to an unrelated employee count.
+        for raw_line in body.splitlines():
+            for sentence in re.split(r"(?<=[。！？.!?])\s*", normalize_quote_text(raw_line)):
                 sentence = sentence.strip()
                 if (
                     len(sentence) <= 220
                     and not re.search(
+                        r"従業員数|社員数|(?:従業員|社員)(?:は|が|[:：])?\d|(?:名|人)の(?:従業員|社員)|"
                         r"調査|アンケート|意識調査|調査対象|対象者|回答者|\bsurvey\b|\bpoll\b",
                         sentence,
                         re.I,
