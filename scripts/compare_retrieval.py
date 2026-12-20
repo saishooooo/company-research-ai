@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 import site_fetcher
 from analysis_core import validate_report_citations
 from report_quality import classify_report
-from scripts.verify_live_sites import _audit_report
+from scripts.verify_live_sites import _audit_report, _source_bodies, _source_page_titles
 
 
 def load_baseline(directory, module_name):
@@ -60,6 +60,18 @@ def indicators(text, terms):
     return [re.sub(r"\s+", "", t).casefold() in body for t in terms]
 
 
+def coverage(text, urls):
+    """Only count URLs whose own numbered body actually reached the prompt."""
+    bodies = _source_bodies(text)
+    headers = _source_page_titles(text)
+    listed = urls.splitlines()
+    aligned = sum(
+        n <= len(headers) and headers[n-1]["url"] == url and bool(bodies.get(n, "").strip())
+        for n, url in enumerate(listed, start=1)
+    )
+    return {"pages": len(listed), "body_pages": aligned, "orphan_urls": len(listed) - aligned}
+
+
 def compare(old, current, case, baseline_validator=None):
     # Only the original retrieval contacts the network. Replay its HTTP responses
     # in memory to avoid double requests and mixing different page versions.
@@ -94,7 +106,7 @@ def compare(old, current, case, baseline_validator=None):
         else:
             row[label] = {
                 "chars": len(text),
-                "pages": len(urls.splitlines()) if text else 0,
+                **coverage(text, urls),
                 "terms": indicators(text, case["expected_terms"]),
             }
         key = "fetch_ms" if label == "before" else "replay_ms"
@@ -108,10 +120,11 @@ def compare(old, current, case, baseline_validator=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--before", type=Path, required=True, help="Trusted local checkout of the baseline")
+    parser.add_argument("--cases", type=Path, default=ROOT / "scripts/retrieval_cases.json")
     args = parser.parse_args()
     old = before_fetcher(args.before)
     old_validator = load_baseline(args.before, "analysis_core").validate_report_citations
-    cases = json.loads((ROOT / "scripts/retrieval_cases.json").read_text(encoding="utf-8"))
+    cases = json.loads(args.cases.read_text(encoding="utf-8"))
     count = 0
     for case in cases:
         row = compare(old, site_fetcher, case, old_validator)

@@ -57,3 +57,12 @@ def test_fallback_absent_quotes_have_zero_matches():
     assert result["status"] == "情報不足"
     assert result["citations"] == result["matched"] == 0
     assert result["terms_in_quotes"] == [False]
+
+
+def test_orphaned_urls_and_empty_headers_do_not_count_as_body_pages():
+    from scripts.compare_retrieval import coverage
+
+    urls = ["https://a.invalid/", "https://b.invalid/", "https://c.invalid/"]
+    text = f"【出典番号: 出典1 / URL: {urls[0]}】\n本文\n【出典番号: 出典2 / URL: {urls[1]}】\n"
+    assert coverage(text, "\n".join(urls)) == {"pages": 3, "body_pages": 1, "orphan_urls": 2}
+    assert coverage(text, "\n".join(reversed(urls)))["body_pages"] == 0
