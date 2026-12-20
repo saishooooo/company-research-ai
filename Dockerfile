@@ -8,7 +8,8 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py analysis_core.py site_fetcher.py company_search.py usage_history.py report_quality.py ./
+COPY app.py analysis_core.py site_fetcher.py company_search.py usage_history.py report_quality.py evidence_budget.py ./
+COPY citation_validator.py report_formatter.py company_profile.py service_extractor.py business_extractor.py ./
 COPY scripts/verify_cloud_sql.py ./scripts/verify_cloud_sql.py
 
 EXPOSE 8080
