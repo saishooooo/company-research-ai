@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [fix/evidence-and-validation]
-    paths: [scripts/field_cases.json, .github/workflows/field.yml]
+    paths: [scripts/field_cases.json, scripts/compare_retrieval.py, .github/workflows/field.yml]
 
 permissions:
   contents: read

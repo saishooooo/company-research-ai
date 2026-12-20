@@ -37,6 +37,19 @@ def fallback_metrics(validate, text, urls, case):
     report = validate(unknown, text, urls, company_name=case["company"])
     audit = _audit_report(report, text, urls)
     citations = audit["citations"]
+    # For the 20-site panel, ask whether the matching term is in the relevant
+    # section's quote. A service name in the company-name line does not count.
+    section_hits = []
+    for section, term in zip(("会社の事業", "主なサービス"), case["expected_terms"]):
+        content = report.partition(f"## {section}\n")[2].partition("\n## ")[0]
+        lines = [line for line in content.splitlines()
+                 if "公式ページ記載の会社名" not in line and not line.startswith("- 【要確認】")]
+        section_hits.append(any(
+            c["url_matches_number"] and c["quote_exists_on_linked_page"]
+            and indicators(c["quote"], [term])[0]
+            and any(f'「{c["quote"]}」' in line for line in lines)
+            for c in citations
+        ))
     return {
         "status": classify_report(report, urls),
         "business": audit["field_checks"]["company_business"],
@@ -46,6 +59,7 @@ def fallback_metrics(validate, text, urls, case):
         "unmatched_adoption_label": sum(
             c["quote"] == "導入実績" and not c["quote_exists_on_linked_page"] for c in citations
         ),
+        "terms_in_section_quotes": section_hits,
         "terms_in_quotes": [
             any(indicators(c["quote"], [term])[0] for c in citations)
             for term in case["expected_terms"]
