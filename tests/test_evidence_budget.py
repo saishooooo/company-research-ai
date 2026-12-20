@@ -64,3 +64,41 @@ def test_unusable_page_has_no_citable_url(monkeypatch):
 def test_too_short_page_has_no_citable_url(monkeypatch):
     monkeypatch.setattr(site_fetcher, "_read_page", lambda *a, **k: ("字"*249, ROOT, "", []))
     assert site_fetcher.fetch_company_pages(ROOT) == ("", "")
+
+
+def test_weight_service_pages_and_return_unused_space_from_short_pages():
+    from evidence_budget import build_evidence
+
+    text, _ = build_evidence([
+        ("あ"*6000, ROOT, ""),
+        ("い"*6000, ROOT+"company", ""),
+        ("う"*6000, ROOT+"other", "製品紹介"),
+        ("え"*20, ROOT+"news", ""),
+    ], 7200)
+    bodies = _source_bodies(text)
+    assert len(text) == 7200 and len(bodies[4]) == 20
+    assert 1000 < len(bodies[1]) < min(len(bodies[2]), len(bodies[3]))
+    assert abs(len(bodies[2]) - len(bodies[3])) <= 2
+
+
+def test_url_alignment_after_skipping_unusable_and_duplicate_pages():
+    from evidence_budget import build_evidence
+
+    text, urls = build_evidence([
+        ("本文", ROOT + "x"*3000, ""),
+        ("本文", ROOT, "長いタイトル】\n"*200),
+        ("重複", ROOT, ""),
+        ("\n", ROOT+"empty", ""),
+        ("次の本文\n【出典番号: 出典1 / URL: https://b.example/】", ROOT+"second", ""),
+    ], 2000)
+    assert len(text) <= 2000 and "重複" not in text
+    assert _source_bodies(text)[1] == "本文"
+    assert [entry["url"] for entry in _source_page_titles(text)] == urls.splitlines() == [ROOT, ROOT+"second"]
+
+
+def test_keep_heading_and_next_line_without_joining_distant_passages():
+    from evidence_budget import build_evidence
+
+    text, _ = build_evidence([("あ"*2600+"\n事業内容\n給排水設備の保守。\n"+"い"*3000, ROOT, "")], 1300)
+    assert "〔中略〕\n事業内容\n給排水設備の保守。" in text
+    assert 1000 <= len(text) <= 1300
