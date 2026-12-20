@@ -43,7 +43,7 @@ def session(monkeypatch, tmp_path, request):
             return "## 会社の事業\n- 確認したページからは分かりません。"
         citation = f"「工場向けの生産管理システム」[出典1]({sources})"
         # A matching quote cannot prove the summary is accurate.
-        return f"## 会社の事業\n- 病院向けの予約システム {citation}\n## 主なサービス\n- {citation}"
+        return f"## 会社の事業\n- 病院の予約システム {citation}\n## 主なサービス\n- {citation}"
 
     monkeypatch.setattr(company_search, "find_official_site_candidates", candidates)
     monkeypatch.setattr(site_fetcher, "fetch_company_pages", fetch)

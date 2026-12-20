@@ -15,7 +15,7 @@ from analysis_core import (
 )
 from company_search import find_official_site_candidates
 from report_quality import (
-    BOTH, PARTIAL, INSUFFICIENT, LINK, REPORT_STATUSES, classify_report, report_counts,
+    BOTH, PARTIAL, INSUFFICIENT, LINK, REVIEW, REPORT_STATUSES, classify_report, report_counts,
 )
 from usage_history import get_usage_history, init_usage_db, save_usage_history
 
@@ -125,7 +125,7 @@ if selected_page == "利用履歴":
             f"新基準で判定したレポート{rated}件のうち、事業・主なサービスの両方に"
             f"企業の引用があった割合です。両方 {counts[BOTH]}件、部分取得 {counts[PARTIAL]}件、"
             f"情報不足 {counts[INSUFFICIENT]}件。旧「成功」{legacy}件や処理エラーは分母から除外。"
-            "内容の正確さを示す指標ではありません。"
+            "「要確認」の行は取得扱いにしません。内容の正確さを示す指標ではありません。"
         )
         failures = [
             row for row in history
@@ -186,7 +186,10 @@ def show_report(report):
             if not text:
                 continue
             cited = LINK.search(text)
-            if not cited:
+            if text.startswith(REVIEW):
+                label = ":orange-badge[要確認]"
+                text = text.removeprefix(REVIEW)
+            elif not cited:
                 label = ":gray-badge[不明]"
             elif "推測" in text:
                 label = ":orange-badge[推測]"
@@ -207,16 +210,18 @@ def show_analysis(
     st.subheader(title)
     if status == INSUFFICIENT:
         st.warning(
-            "情報不足です。企業情報を裏付ける引用が見つかりませんでした。"
+            "情報不足です。企業情報の根拠として使える引用が見つかりませんでした。"
             f"会社概要や事業紹介のURLを直接入力してください。{RETRY_LINK}"
         )
     elif status == PARTIAL:
         st.info(
-            "部分取得です。事業と主なサービスの引用が揃いませんでした。"
+            "部分取得です。事業と主なサービスの根拠として使える引用が揃いませんでした。"
             f"事業紹介や製品一覧のURLを直接入力してください。{RETRY_LINK}"
         )
     else:
         st.success("主要2項目取得　事業と主なサービスの引用を原文と照合しました。")
+    if any(line.startswith(f"- {REVIEW}") for line in report.splitlines()):
+        st.warning("「要確認」の行は要約を非表示にし、取得状況の判定から除外しました。")
     if LINK.search(report):
         st.caption(
             "「引用あり」は取得した本文に引用文が見つかったことを示します。"

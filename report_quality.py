@@ -4,6 +4,7 @@ import re
 BOTH = "主要2項目取得"
 PARTIAL = "部分取得"
 INSUFFICIENT = "情報不足"
+REVIEW = "【要確認】"
 REPORT_STATUSES = (BOTH, PARTIAL, INSUFFICIENT)
 CORE = {"会社の事業", "主なサービス"}
 COMPANY_SECTIONS = CORE | {
@@ -26,6 +27,8 @@ def classify_report(validated_report, company_urls):
             section = line[3:].strip()
             continue
         if section not in COMPANY_SECTIONS or "公式ページ記載の会社名" in line:
+            continue
+        if line.startswith(f"- {REVIEW}"):
             continue
         for link in LINK.finditer(line):
             index = int(link.group(1)) - 1

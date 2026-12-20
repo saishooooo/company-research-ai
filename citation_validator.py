@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from urllib.parse import urlparse
 
 from report_formatter import normalize_report_headings
+from report_quality import REVIEW
 
 
 def normalize_quote_text(value):
@@ -75,7 +76,22 @@ class SourcePages:
         return cls(urls, raw, normalized, case_pages, profile_pages)
 
 
-def _validate_quoted_evidence(text, page_bodies):
+def _single_target(text):
+    """Compare explicit ‘X向け’ wording only. Skip lists and ambiguous targets."""
+    if text.count("向け") != 1:
+        return None
+    match = re.search(r"([一-龥々ァ-ヶーA-Za-z0-9]{2,20})\s*向け(?![たてる])", text)
+    if not match:
+        return None
+    prefix = text[:match.start()].rstrip()
+    if prefix.endswith(("・", "／", "/", "や", "と", "及び", "および", "など", ",")):
+        return None
+    if prefix.endswith("、") and not prefix.endswith("は、"):
+        return None
+    return match[1].casefold()
+
+
+def _validate_quoted_evidence(text, page_bodies, *, review_line=False):
     """引用符内の文言を取得本文と照合し、正しい出典番号に直す。"""
     output = []
     cursor = 0
@@ -119,7 +135,7 @@ def _validate_quoted_evidence(text, page_bodies):
         claimed_numbers = [int(n) for n in re.findall(r"\d+", citation_match.group(1))]
         matching_pages = [
             number for number, body in page_bodies.items()
-            if quote and quote in body
+            if quote and "〔中略〕" not in quote and quote in body
         ]
 
         if not matching_pages:
@@ -129,7 +145,17 @@ def _validate_quoted_evidence(text, page_bodies):
                 (number for number in claimed_numbers if number in matching_pages),
                 matching_pages[0],
             )
-            output.append(f"「{quote}」[出典{actual_number}]")
+            evidence = f"「{quote}」[出典{actual_number}]"
+            if review_line and text.count("[出典") == 1:
+                claim = _single_target(text[:opening])
+                source = _single_target(quote)
+                # A more specific expression like 半導体工場 can include 工場.
+                if claim and source and claim not in source and source not in claim:
+                    return (
+                        f"- {REVIEW}要約と引用で「〜向け」の表記が異なります。"
+                        f"原文をご確認ください。{evidence}"
+                    )
+            output.append(evidence)
 
         cursor = closing + 1 + len(citation_match.group(0))
 
@@ -177,7 +203,7 @@ def verify_generated_lines(report_text, page_bodies):
     """Check quotes added by fallback rules as well as those supplied by the model."""
     for line in report_text.splitlines():
         if "[出典" in line:
-            line = _validate_quoted_evidence(line, page_bodies)
+            line = _validate_quoted_evidence(line, page_bodies, review_line=True)
             if "[引用元未確認]" in line:
                 continue
         yield line
