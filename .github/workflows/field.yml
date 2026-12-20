@@ -1,0 +1,27 @@
+name: Field comparison
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Compare the same HTML on 20 official sites without model calls
+        run: |
+          mkdir "$RUNNER_TEMP/before"
+          git archive 540f8681dbf7c8b2c653caa899ad1a7d9c71a086 site_fetcher.py analysis_core.py | tar -x -C "$RUNNER_TEMP/before"
+          python scripts/compare_retrieval.py --before "$RUNNER_TEMP/before" --cases scripts/field_cases.json

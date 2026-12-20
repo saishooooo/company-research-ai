@@ -9,6 +9,8 @@ from urllib.parse import urldefrag, urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup, NavigableString, Tag
 
+from evidence_budget import build_evidence
+
 
 MAX_PAGES = 10
 MAX_TOTAL_CHARS = 20_000
@@ -767,23 +769,6 @@ def fetch_company_pages(url):
     ):
         pages.append((homepage_fallback[0], homepage_fallback[1], homepage_fallback[2]))
 
-    if not pages:
-        return "", first_url
-
-    source_urls = []
-    page_sections = []
-    page_limits = {1: 4800, 2: 4000, 3: 3400, 4: 3000, 5: 2600, 6: 2200}
-    for source_index, (page_text, page_url, title) in enumerate(pages, start=1):
-        source_urls.append(page_url)
-        page_limit = page_limits.get(source_index, 3000)
-        page_name = f" / ページ名: {title}" if title else ""
-        page_sections.append(
-            f"【出典番号: 出典{source_index} / URL: {page_url}{page_name}】\n"
-            f"{page_text[:page_limit]}"
-        )
-
-    combined_text = "\n\n".join(page_sections)[:MAX_TOTAL_CHARS]
-    useful_text = sum(len(text) for text, _, _ in pages)
-    if useful_text < MIN_USEFUL_TOTAL_CHARS:
-        return "", "\n".join(source_urls)
-    return combined_text, "\n".join(source_urls)
+    if sum(len(text) for text, _, _ in pages) < MIN_USEFUL_TOTAL_CHARS:
+        return "", ""
+    return build_evidence(pages, MAX_TOTAL_CHARS)

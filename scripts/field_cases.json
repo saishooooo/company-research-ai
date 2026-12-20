@@ -1,0 +1,222 @@
+[
+  {
+    "company": "さくらインターネット株式会社",
+    "url": "https://www.sakura.ad.jp/",
+    "expected_terms": [
+      "レンタルサーバー",
+      "さくらのクラウド"
+    ],
+    "reference_url": "https://www.sakura.ad.jp/",
+    "business": "クラウドやレンタルサーバーなどのITインフラを提供する。",
+    "service": "さくらのクラウド"
+  },
+  {
+    "company": "株式会社はてな",
+    "url": "https://hatena.co.jp/",
+    "expected_terms": [
+      "ブログサービス",
+      "はてなブログ"
+    ],
+    "reference_url": "https://hatena.co.jp/information/product",
+    "business": "個人が記事を公開できるブログサービスなどを運営する。",
+    "service": "はてなブログ"
+  },
+  {
+    "company": "GMOペパボ株式会社",
+    "url": "https://pepabo.com/",
+    "expected_terms": [
+      "ハンドメイド",
+      "minne"
+    ],
+    "reference_url": "https://pepabo.com/",
+    "business": "ハンドメイド作品の売買ができるオンラインマーケットなどを運営する。",
+    "service": "minne"
+  },
+  {
+    "company": "株式会社インフォマート",
+    "url": "https://www.infomart.co.jp/",
+    "expected_terms": [
+      "帳票",
+      "BtoBプラットフォーム"
+    ],
+    "reference_url": "https://www.infomart.co.jp/index.asp",
+    "business": "企業間で帳票を電子的にやり取りする仕組みを提供する。",
+    "service": "BtoBプラットフォーム"
+  },
+  {
+    "company": "株式会社ハンモック",
+    "url": "https://www.hammock.jp/",
+    "expected_terms": [
+      "IT運用管理",
+      "AssetView"
+    ],
+    "reference_url": "https://www.hammock.jp/",
+    "business": "企業向けにIT運用管理ソフトなどを開発・提供する。",
+    "service": "AssetView"
+  },
+  {
+    "company": "Ｓｋｙ株式会社",
+    "url": "https://www.skygroup.jp/",
+    "expected_terms": [
+      "クライアント運用管理",
+      "SKYSEA Client View"
+    ],
+    "reference_url": "https://www.skygroup.jp/",
+    "business": "企業がクライアント端末を管理するためのソフトウェアなどを提供する。",
+    "service": "SKYSEA Client View"
+  },
+  {
+    "company": "株式会社ヌーラボ",
+    "url": "https://nulab.com/ja/",
+    "expected_terms": [
+      "タスク管理",
+      "Backlog"
+    ],
+    "reference_url": "https://nulab.com/ja/",
+    "business": "チームのプロジェクトやタスクを管理するツールを開発・提供する。",
+    "service": "Backlog"
+  },
+  {
+    "company": "株式会社kubell",
+    "url": "https://www.kubell.com/",
+    "expected_terms": [
+      "ビジネスチャット",
+      "Chatwork"
+    ],
+    "reference_url": "https://www.kubell.com/",
+    "business": "中小企業向けのビジネスチャットや業務代行サービスを提供する。",
+    "service": "Chatwork"
+  },
+  {
+    "company": "株式会社日立システムズ",
+    "url": "https://www.hitachi-systems.com/",
+    "expected_terms": [
+      "社会福祉法人",
+      "福祉の森"
+    ],
+    "reference_url": "https://www.hitachi-systems.com/",
+    "business": "社会福祉法人の事務を支援する業務システムなどを提供する。",
+    "service": "福祉の森"
+  },
+  {
+    "company": "株式会社ドリーム・アーツ",
+    "url": "https://www.dreamarts.co.jp/",
+    "expected_terms": [
+      "文書管理",
+      "SmartDB"
+    ],
+    "reference_url": "https://www.dreamarts.co.jp/",
+    "business": "文書管理やワークフローをクラウドで支援する。",
+    "service": "SmartDB"
+  },
+  {
+    "company": "サイバートラスト株式会社",
+    "url": "https://www.cybertrust.co.jp/",
+    "expected_terms": [
+      "住所確認",
+      "iTrust 本人確認サービス"
+    ],
+    "reference_url": "https://www.cybertrust.co.jp/identification/",
+    "business": "オンラインでの本人確認や住所確認を支援するクラウドサービスを提供する。",
+    "service": "iTrust 本人確認サービス"
+  },
+  {
+    "company": "株式会社ヒューマネージ",
+    "url": "https://www.humanage.co.jp/",
+    "expected_terms": [
+      "採用管理",
+      "i-web"
+    ],
+    "reference_url": "https://www.humanage.co.jp/",
+    "business": "企業の採用業務をシステムや業務代行で支援する。",
+    "service": "i-web"
+  },
+  {
+    "company": "株式会社Hacobu",
+    "url": "https://hacobu.jp/",
+    "expected_terms": [
+      "トラック予約",
+      "MOVO Berth"
+    ],
+    "reference_url": "https://hacobu.jp/",
+    "business": "トラックの予約受付など物流管理のクラウドサービスを提供する。",
+    "service": "MOVO Berth"
+  },
+  {
+    "company": "株式会社タイミー",
+    "url": "https://corp.timee.co.jp/",
+    "expected_terms": [
+      "マッチング",
+      "タイミー"
+    ],
+    "reference_url": "https://corp.timee.co.jp/",
+    "business": "働きたい人と人手を必要とする事業者を時間単位でマッチングする。",
+    "service": "タイミー"
+  },
+  {
+    "company": "株式会社アンドパッド",
+    "url": "https://andpad.co.jp/",
+    "expected_terms": [
+      "施工管理",
+      "ANDPAD"
+    ],
+    "reference_url": "https://andpad.co.jp/",
+    "business": "建築・建設の現場で施工やプロジェクトの管理を支援する。",
+    "service": "ANDPAD"
+  },
+  {
+    "company": "株式会社メドレー",
+    "url": "https://www.medley.jp/",
+    "expected_terms": [
+      "求人",
+      "ジョブメドレー"
+    ],
+    "reference_url": "https://www.medley.jp/approach/hr-platform/",
+    "business": "医療や福祉の分野で求人・転職を支援するサービスを運営する。",
+    "service": "ジョブメドレー"
+  },
+  {
+    "company": "株式会社アイスタイル",
+    "url": "https://www.istyle.co.jp/",
+    "expected_terms": [
+      "美容",
+      "@cosme STORE"
+    ],
+    "reference_url": "https://www.istyle.co.jp/",
+    "business": "美容関連の実店舗やEC、ブランドのマーケティング支援を展開する。",
+    "service": "@cosme STORE"
+  },
+  {
+    "company": "株式会社リブセンス",
+    "url": "https://www.livesense.co.jp/",
+    "expected_terms": [
+      "アルバイト",
+      "マッハバイト"
+    ],
+    "reference_url": "https://www.livesense.co.jp/business/",
+    "business": "アルバイトの求人企業と求職者を結ぶサービスなどを運営する。",
+    "service": "マッハバイト"
+  },
+  {
+    "company": "GMOペイメントゲートウェイ株式会社",
+    "url": "https://www.gmo-pg.com/",
+    "expected_terms": [
+      "決済代行",
+      "PGマルチペイメントサービス"
+    ],
+    "reference_url": "https://www.gmo-pg.com/",
+    "business": "オンライン決済の導入や不正対策を支援する。",
+    "service": "PGマルチペイメントサービス"
+  },
+  {
+    "company": "株式会社ナビタイムジャパン",
+    "url": "https://corporate.navitime.co.jp/",
+    "expected_terms": [
+      "ナビゲーション",
+      "NAVITIME"
+    ],
+    "reference_url": "https://corporate.navitime.co.jp/service_jp/",
+    "business": "複数の交通手段を組み合わせて経路を検索できるサービスを提供する。",
+    "service": "NAVITIME"
+  }
+]

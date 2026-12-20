@@ -21,7 +21,7 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
       - name: Compile application modules
-        run: python -m compileall -q app.py analysis_core.py company_search.py site_fetcher.py report_quality.py usage_history.py scripts
+        run: python -m compileall -q *.py scripts
       - name: Smoke test the Cloud Run image
         run: |
           docker build -t company-research-ai:smoke .

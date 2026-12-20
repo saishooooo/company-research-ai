@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 import site_fetcher
 from analysis_core import validate_report_citations
 from report_quality import classify_report
-from scripts.verify_live_sites import _audit_report
+from scripts.verify_live_sites import _audit_report, _source_bodies, _source_page_titles
 
 
 def load_baseline(directory, module_name):
@@ -37,6 +37,19 @@ def fallback_metrics(validate, text, urls, case):
     report = validate(unknown, text, urls, company_name=case["company"])
     audit = _audit_report(report, text, urls)
     citations = audit["citations"]
+    # For the 20-site panel, ask whether the matching term is in the relevant
+    # section's quote. A service name in the company-name line does not count.
+    section_hits = []
+    for section, term in zip(("会社の事業", "主なサービス"), case["expected_terms"]):
+        content = report.partition(f"## {section}\n")[2].partition("\n## ")[0]
+        lines = [line for line in content.splitlines()
+                 if "公式ページ記載の会社名" not in line and not line.startswith("- 【要確認】")]
+        section_hits.append(any(
+            c["url_matches_number"] and c["quote_exists_on_linked_page"]
+            and indicators(c["quote"], [term])[0]
+            and any(f'「{c["quote"]}」' in line for line in lines)
+            for c in citations
+        ))
     return {
         "status": classify_report(report, urls),
         "business": audit["field_checks"]["company_business"],
@@ -46,6 +59,7 @@ def fallback_metrics(validate, text, urls, case):
         "unmatched_adoption_label": sum(
             c["quote"] == "導入実績" and not c["quote_exists_on_linked_page"] for c in citations
         ),
+        "terms_in_section_quotes": section_hits,
         "terms_in_quotes": [
             any(indicators(c["quote"], [term])[0] for c in citations)
             for term in case["expected_terms"]
@@ -58,6 +72,18 @@ def indicators(text, terms):
     body = re.sub(r"(?m)^【出典番号: [^\n]+】$", "", text)
     body = re.sub(r"\s+", "", body).casefold()
     return [re.sub(r"\s+", "", t).casefold() in body for t in terms]
+
+
+def coverage(text, urls):
+    """Only count URLs whose own numbered body actually reached the prompt."""
+    bodies = _source_bodies(text)
+    headers = _source_page_titles(text)
+    listed = urls.splitlines()
+    aligned = sum(
+        n <= len(headers) and headers[n-1]["url"] == url and bool(bodies.get(n, "").strip())
+        for n, url in enumerate(listed, start=1)
+    )
+    return {"pages": len(listed), "body_pages": aligned, "orphan_urls": len(listed) - aligned}
 
 
 def compare(old, current, case, baseline_validator=None):
@@ -94,7 +120,7 @@ def compare(old, current, case, baseline_validator=None):
         else:
             row[label] = {
                 "chars": len(text),
-                "pages": len(urls.splitlines()) if text else 0,
+                **coverage(text, urls),
                 "terms": indicators(text, case["expected_terms"]),
             }
         key = "fetch_ms" if label == "before" else "replay_ms"
@@ -108,10 +134,11 @@ def compare(old, current, case, baseline_validator=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--before", type=Path, required=True, help="Trusted local checkout of the baseline")
+    parser.add_argument("--cases", type=Path, default=ROOT / "scripts/retrieval_cases.json")
     args = parser.parse_args()
     old = before_fetcher(args.before)
     old_validator = load_baseline(args.before, "analysis_core").validate_report_citations
-    cases = json.loads((ROOT / "scripts/retrieval_cases.json").read_text(encoding="utf-8"))
+    cases = json.loads(args.cases.read_text(encoding="utf-8"))
     count = 0
     for case in cases:
         row = compare(old, site_fetcher, case, old_validator)

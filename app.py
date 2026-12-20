@@ -15,12 +15,39 @@ from analysis_core import (
 )
 from company_search import find_official_site_candidates
 from report_quality import (
-    BOTH, PARTIAL, INSUFFICIENT, LINK, REPORT_STATUSES, classify_report, report_counts,
+    BOTH, PARTIAL, INSUFFICIENT, LINK, REVIEW, REPORT_STATUSES, classify_report, report_counts,
 )
 from usage_history import get_usage_history, init_usage_db, save_usage_history
 
+
+def discard_result():
+    st.session_state.pop("last_analysis", None)
+
+
+def clear_lookup():
+    discard_result()
+    for key in (
+        "lookup_started_at", "company_search_candidates", "selected_company_site_candidate",
+        "company_search_name", "company_search_address",
+    ):
+        st.session_state.pop(key, None)
+
+
+def start_lookup():
+    # Streamlit invokes the callback before rerunning the script.
+    clear_lookup()
+    st.session_state["lookup_started_at"] = time.perf_counter()
+
+
+def finish_review():
+    result = st.session_state.get("last_analysis")
+    if result and "finished_at" not in result:
+        result["finished_at"] = time.perf_counter()
+
+
 # Googleログインしていない場合は、ログイン画面を表示する
 if not st.user.is_logged_in:
+    clear_lookup()
     st.title("企業分析AI")
     if st.button("Googleでログイン"):
         st.login()
@@ -34,6 +61,7 @@ allowed_emails = {
 user_email = str(st.user.email).strip().lower()
 
 if user_email not in allowed_emails:
+    clear_lookup()
     st.error("このGoogleアカウントは利用を許可されていません。")
     if st.button("ログアウトして別のアカウントに切り替える"):
         st.logout()
@@ -51,7 +79,7 @@ selected_page = "企業分析"
 
 with st.sidebar:
     st.caption(f"ログイン中: {user_email}")
-    if st.button("ログアウト"):
+    if st.button("ログアウト", on_click=clear_lookup):
         st.logout()
 
     if user_email in admin_emails:
@@ -61,6 +89,7 @@ with st.sidebar:
         )
 
 if selected_page == "利用履歴":
+    clear_lookup()
     st.title("利用履歴")
     history = get_usage_history(database_config)
     if history:
@@ -84,11 +113,11 @@ if selected_page == "利用履歴":
             "主要2項目の取得率",
             coverage,
         )
-        metric_columns[2].metric("平均合計", f"{average_seconds:.2f}秒")
+        metric_columns[2].metric("平均分析処理", f"{average_seconds:.2f}秒")
         metric_columns[3].metric("平均ページ取得", f"{average_fetch_seconds:.2f}秒")
         metric_columns[4].metric("平均AI分析", f"{average_ai_seconds:.2f}秒")
         st.caption(
-            "ページ取得とAI分析の時間差から、調査すべき工程の候補を見つけられます。"
+            "分析処理の時間には、企業名検索や候補の選択、結果の確認時間は含みません。"
             "平均値だけで原因は断定できないため、失敗内訳や個別ケースも確認してください。"
         )
 
@@ -96,7 +125,7 @@ if selected_page == "利用履歴":
             f"新基準で判定したレポート{rated}件のうち、事業・主なサービスの両方に"
             f"企業の引用があった割合です。両方 {counts[BOTH]}件、部分取得 {counts[PARTIAL]}件、"
             f"情報不足 {counts[INSUFFICIENT]}件。旧「成功」{legacy}件や処理エラーは分母から除外。"
-            "内容の正確さを示す指標ではありません。"
+            "「要確認」の行は取得扱いにしません。内容の正確さを示す指標ではありません。"
         )
         failures = [
             row for row in history
@@ -157,7 +186,10 @@ def show_report(report):
             if not text:
                 continue
             cited = LINK.search(text)
-            if not cited:
+            if text.startswith(REVIEW):
+                label = ":orange-badge[要確認]"
+                text = text.removeprefix(REVIEW)
+            elif not cited:
                 label = ":gray-badge[不明]"
             elif "推測" in text:
                 label = ":orange-badge[推測]"
@@ -167,6 +199,48 @@ def show_report(report):
             if cited and re.search(r"分かりません|確認できません|判断できません|不明です", text):
                 label += " :gray-badge[一部不明]"
             st.markdown(f"{label}　{text}")
+
+
+def show_analysis(
+    *, title, source_urls, page_text, report, status, fetch_seconds, gemini_seconds,
+    submitted_at, ready_at, finished_at=None,
+):
+    """Redisplay the latest result without repeating the API call or history write."""
+    show_sources(source_urls, page_text)
+    st.subheader(title)
+    if status == INSUFFICIENT:
+        st.warning(
+            "情報不足です。企業情報の根拠として使える引用が見つかりませんでした。"
+            f"会社概要や事業紹介のURLを直接入力してください。{RETRY_LINK}"
+        )
+    elif status == PARTIAL:
+        st.info(
+            "部分取得です。事業と主なサービスの根拠として使える引用が揃いませんでした。"
+            f"事業紹介や製品一覧のURLを直接入力してください。{RETRY_LINK}"
+        )
+    else:
+        st.success("主要2項目取得　事業と主なサービスの引用を原文と照合しました。")
+    if any(line.startswith(f"- {REVIEW}") for line in report.splitlines()):
+        st.warning("「要確認」の行は要約を非表示にし、取得状況の判定から除外しました。")
+    if LINK.search(report):
+        st.caption(
+            "「引用あり」は取得した本文に引用文が見つかったことを示します。"
+            "要約の正しさは未確認です。「出典」を開き、内容を照らし合わせてください。"
+        )
+    show_report(report)
+    st.caption(
+        f"送信から結果の準備まで {ready_at - submitted_at:.2f}秒"
+        f"（うちページ取得 {fetch_seconds:.2f}秒、AI分析 {gemini_seconds:.2f}秒）"
+    )
+    if finished_at is None:
+        st.button("確認を終える", key="finish_review", on_click=finish_review)
+        st.caption("ボタンを押すと、フォーム送信から確認終了までの時間を表示します。")
+    else:
+        st.caption(
+            f"送信から確認終了まで {finished_at - submitted_at:.2f}秒"
+            f"（うち結果の確認 {finished_at - ready_at:.2f}秒）"
+        )
+    st.caption("フォーム送信後の候補選択や離席中の時間も含みます。確認時間は利用履歴に保存しません。")
 
 
 st.title("企業分析AI", anchor="company-form")
@@ -189,13 +263,14 @@ with st.form("company_lookup_form"):
     )
     lookup_submitted = st.form_submit_button(
         "公式サイトを探す／入力URLで分析",
+        on_click=start_lookup,
         type="primary",
         width="stretch",
     )
 
 
 RETRY_LINK = "[企業URLを入力し直す](#company-form)"
-FETCHER_CACHE_VERSION = 11
+FETCHER_CACHE_VERSION = 12
 
 
 @st.cache_data(ttl="1h", max_entries=100)
@@ -216,7 +291,6 @@ def get_genai_client(api_key):
 analysis_url = ""
 analysis_requested = False
 if lookup_submitted:
-    st.session_state["company_search_candidates"] = []
     if company_url.strip():
         analysis_url = company_url.strip()
         analysis_requested = True
@@ -252,6 +326,7 @@ if search_candidates:
         search_candidates,
         format_func=lambda item: f"{item['title']} — {item['url']}",
         key="selected_company_site_candidate",
+        on_change=discard_result,
     )
     st.caption("検索結果から取得した候補です。入力した企業名・所在地と一致することを確認してください。")
     st.markdown(f"候補ページ: [{selected_candidate['url']}]({selected_candidate['url']})")
@@ -263,6 +338,8 @@ if search_candidates:
 
 
 if analysis_requested:
+    discard_result()
+    page_text = ""
     company_url = analysis_url
     started_at = time.perf_counter()
     status = "入力エラー"
@@ -294,16 +371,14 @@ if analysis_requested:
                     )
                     fetch_seconds = time.perf_counter() - fetch_started_at
 
-                    if page_text:
-                        show_sources(source_urls, page_text)
-                    else:
+                    if not page_text:
                         status = "本文取得なし"
                         st.warning(
                             "分析に必要な本文を取得できませんでした。"
                             f"会社概要や事業紹介のURLを直接入力してください。{RETRY_LINK}"
                         )
 
-                    if page_text:
+                    else:
                         api_key = st.secrets.get("GEMINI_API_KEY", "").strip()
 
                         if not api_key:
@@ -330,11 +405,6 @@ if analysis_requested:
                                     )
                                 gemini_seconds = time.perf_counter() - gemini_started_at
 
-                                st.subheader(
-                                    f"{company_name.strip() or '入力URLの企業'}の分析"
-                                )
-                                report_text = ""
-
                                 if result.text:
                                     report_text = validate_report_citations(
                                         result.text,
@@ -343,30 +413,19 @@ if analysis_requested:
                                         company_name=company_name,
                                     )
                                     status = classify_report(report_text, source_urls)
-                                    if status == INSUFFICIENT:
-                                        st.warning(
-                                            "情報不足です。企業情報を裏付ける引用が見つかりませんでした。"
-                                            f"会社概要や事業紹介のURLを直接入力してください。{RETRY_LINK}"
-                                        )
-                                    elif status == PARTIAL:
-                                        st.info(
-                                            "部分取得です。事業と主なサービスの引用が揃いませんでした。"
-                                            f"事業紹介や製品一覧のURLを直接入力してください。{RETRY_LINK}"
-                                        )
-                                    else:
-                                        st.success("主要2項目取得　事業と主なサービスの引用元を確認できます。")
-                                    if report_text:
-                                        if LINK.search(report_text):
-                                            st.caption("「出典」を開き、要約が原文と合っているか確認してください。")
-                                        show_report(report_text)
+                                    st.session_state["last_analysis"] = {
+                                        "title": f"{company_name.strip() or '入力URLの企業'}の分析",
+                                        "source_urls": source_urls,
+                                        "page_text": page_text,
+                                        "report": report_text,
+                                        "status": status,
+                                        "fetch_seconds": fetch_seconds,
+                                        "gemini_seconds": gemini_seconds,
+                                        "submitted_at": st.session_state["lookup_started_at"],
+                                    }
                                 else:
                                     status = "AI結果なし"
                                     st.warning("AIから文章を受け取れませんでした。")
-
-                                st.caption(
-                                    f"ページ取得：{fetch_seconds:.2f}秒 / "
-                                    f"AI分析：{gemini_seconds:.2f}秒"
-                                )
 
                             except Exception as error:
                                 status = "Gemini APIエラー"
@@ -416,3 +475,12 @@ if analysis_requested:
             )
         except (sqlite3.Error, pymysql.MySQLError):
             st.warning("利用履歴を保存できませんでした。")
+
+if "last_analysis" in st.session_state:
+    current = st.session_state["last_analysis"]
+    if "ready_at" not in current:
+        current["ready_at"] = time.perf_counter()
+    show_analysis(**current)
+elif analysis_requested and page_text:
+    # A failed model call must not hide the pages that were successfully read.
+    show_sources(source_urls, page_text)

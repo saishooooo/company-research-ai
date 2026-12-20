@@ -57,3 +57,24 @@ def test_fallback_absent_quotes_have_zero_matches():
     assert result["status"] == "情報不足"
     assert result["citations"] == result["matched"] == 0
     assert result["terms_in_quotes"] == [False]
+
+
+def test_orphaned_urls_and_empty_headers_do_not_count_as_body_pages():
+    from scripts.compare_retrieval import coverage
+
+    urls = ["https://a.invalid/", "https://b.invalid/", "https://c.invalid/"]
+    text = f"【出典番号: 出典1 / URL: {urls[0]}】\n本文\n【出典番号: 出典2 / URL: {urls[1]}】\n"
+    assert coverage(text, "\n".join(urls)) == {"pages": 3, "body_pages": 1, "orphan_urls": 2}
+    assert coverage(text, "\n".join(reversed(urls)))["body_pages"] == 0
+
+
+def test_matching_a_word_in_an_unrelated_quote_is_not_a_section_hit():
+    from scripts.compare_retrieval import fallback_metrics
+    url = "https://example.invalid/"
+    evidence = f"【出典番号: 出典1 / URL: {url}】\n社名は青空。\n船を販売。"
+    report = f"## 会社の事業\n- 公式ページ記載の会社名:「社名は青空。」[出典1]({url})\n"
+    report += f"## 主なサービス\n- 「船を販売。」[出典1]({url})"
+    row = fallback_metrics(Mock(return_value=report), evidence, url,
+                           {"company": "青空", "expected_terms": ["青空", "船"]})
+    assert row["terms_in_quotes"] == [True, True]
+    assert row["terms_in_section_quotes"] == [False, True]

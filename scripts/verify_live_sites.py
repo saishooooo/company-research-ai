@@ -199,6 +199,8 @@ def _audit_report(report, evidence_text, source_urls_text):
         return [line.strip() for line in lines[start + 1:end] if line.strip()]
 
     def line_status(line):
+        if line.startswith("- 【要確認】"):
+            return "needs_review"
         if re.search(r"「.*」(?:と記載されています)?\[出典\d+\]\(https?://[^)]+\)", line):
             return "quoted"
         text = re.sub(r"^[-*]\s*", "", line).strip()
@@ -337,8 +339,12 @@ def main():
             }
     client = None
     if args.analyze:
+        try:
+            api_key = _get_api_key()
+        except (OSError, RuntimeError, tomllib.TOMLDecodeError):
+            parser.error("Geminiの実回答には .streamlit/secrets.toml に GEMINI_API_KEY が必要です")
         client = genai.Client(
-            api_key=_get_api_key(),
+            api_key=api_key,
             http_options=types.HttpOptions(
                 retry_options=types.HttpRetryOptions(attempts=2)
             ),
@@ -384,7 +390,7 @@ def main():
             )
             print(json.dumps({
                 "company": case["company"],
-                "case": case["case"],
+                "case": case.get("case", "公式サイト"),
                 "retrieval": item["retrieval"],
                 "error_type": item.get("error_type"),
             }, ensure_ascii=True))
@@ -433,8 +439,7 @@ def main():
                     model=MODEL_NAME,
                     contents=prompt,
                     config=types.GenerateContentConfig(
-                        max_output_tokens=900,
-                        temperature=0,
+                        max_output_tokens=1000,
                     ),
                 )
                 raw_report = response.text or ""
@@ -460,7 +465,7 @@ def main():
         )
         print(json.dumps({
             "company": case["company"],
-            "case": case["case"],
+            "case": case.get("case", "公式サイト"),
             "retrieval": item["retrieval"],
             "fetch_seconds": item.get("fetch_seconds"),
             "pages": item.get("source_urls", []),
