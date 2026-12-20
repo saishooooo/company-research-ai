@@ -174,6 +174,20 @@ def customer_lines(pages: SourcePages):
     return customer_lines
 
 
+def _describes_offering(sentence):
+    """Recognize a first-party description, not a bare brand or a customer story."""
+    if not 16 <= len(sentence) <= 220 or re.search(
+        r"他社|比較|導入事例|取引先|お客様|提供開始|終了|停止|予定|開発中|〔中略〕", sentence
+    ):
+        return False
+    return bool(re.fullmatch(
+        r"(?:(?:当社|弊社|私たち)は.{4,120}「[^「」]{1,50}」を(?:展開|運営|提供)しています"
+        r"|「[^「」]{1,50}」は、?.{5,145}(?:サービス|システム|ツール|アプリ)です"
+        r"|[^「」]{2,40}サービス「[^「」]{1,50}」(?:、[^「」]{2,40}サービス「[^「」]{1,50}」){1,4}などを展開)。",
+        sentence,
+    ))
+
+
 def _summary_candidates(pages):
     summary_candidates = []
     official_activity_candidates = []
@@ -182,7 +196,7 @@ def _summary_candidates(pages):
         "サービスを展開", "クラウドストレージを基点", "開発しています", "事業内容",
         "業務内容",
         "ソフトウェアを軸に", "ソフトウェア事業", "グループウェア",
-        "SmartHRは", "クラウド人事労務ソフト", "労務機能に加え",
+        "クラウド人事労務ソフト", "労務機能に加え",
         "人事・労務に関する業務", "他領域への参入", "software",
         "企画・開発・運営・販売",
         "各種物品の国内取引", "輸出入取引", "総合商社",
@@ -245,7 +259,7 @@ def _summary_candidates(pages):
                     cleaned
                     and len(cleaned) <= 280
                     and not re.match(r"^(?:社名|会社名|商号|法人名)", normalized)
-                    and any(term in normalized for term in summary_terms)
+                    and (any(term in normalized for term in summary_terms) or _describes_offering(normalized))
                     and not any(
                         term.lower() in normalized.lower()
                         for term in summary_excluded_terms
@@ -266,7 +280,7 @@ def _summary_candidates(pages):
                         score += 5
                     if "現在は" in normalized and "参入" in normalized:
                         score += 5
-                    if "SmartHRは" in normalized and "労務機能に加え" in normalized:
+                    if "機能に加え" in normalized and "サービス" in normalized:
                         score += 5
                     if "お金の課題" in normalized and "サービスを通じて解決" in normalized:
                         score += 8
@@ -291,14 +305,12 @@ def _summary_candidates(pages):
                     if activity_label:
                         # 会社概要の表にある項目名を引用から外す。
                         summary_quote = summary_quote[activity_label.end():].strip()
-                        is_smarthr_activity = summary_quote.startswith(
-                            "SmartHRの企画・開発・運営・販売"
-                        )
-                        if len(summary_quote) < 20 and not is_smarthr_activity:
-                            # A flattened accessibility link can leave only
-                            # a brand name after its navigation text is
-                            # removed (e.g. "事業内容 SmartHR"). It is not
-                            # a usable company-business description.
+                        # A short profile can still explicitly list product activities.
+                        # A navigation label followed only by a name is not sufficient.
+                        if len(summary_quote) < 20 and not re.fullmatch(
+                            r".{1,30}の(?:企画|開発|製造)(?:・(?:開発|運営|販売|提供|保守)){1,4}。?",
+                            summary_quote,
+                        ):
                             continue
                         official_activity_candidates.append(
                             (score, page_number, summary_quote)
@@ -335,12 +347,6 @@ def update_business(report: ReportSections, pages: SourcePages, company_label):
             ):
                 summary_for_display = (
                     "美容業務・美容IT事業と、美容関連ソフトウェア等の開発・運営"
-                )
-            elif summary.startswith("SmartHRの企画・開発・運営・販売"):
-                # Avoid nested 「SmartHR」 typography before the evidence quote;
-                # it made naive downstream citation checks read the wrong span.
-                summary_for_display = (
-                    "クラウド人事労務ソフトSmartHRの企画・開発・運営・販売"
                 )
             elif (
                 "土木・建築用仮設機材" in summary
