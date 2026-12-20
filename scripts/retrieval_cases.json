@@ -1,0 +1,7 @@
+[
+  {"company": "株式会社ラクス", "case": "会社概要とサービスが別ページ", "url": "https://www.rakus.co.jp/", "expected_page_path_groups": [["/company/"], ["/service/", "/rakurakucloud/"]], "expected_terms": ["経費精算", "楽楽精算"]},
+  {"company": "株式会社カミナシ", "case": "会社概要と事業ページが別ページ", "url": "https://corp.kaminashi.jp/", "expected_page_path_groups": [["/company"], ["/business"]], "expected_terms": ["帳票", "カミナシ レポート"]},
+  {"company": "ファイルフォース株式会社", "case": "サービスと会社概要ページが別ページ", "url": "https://www.fileforce.jp/", "expected_page_path_groups": [["/company/"], ["/sidestorage/", "/functions/"]], "expected_terms": ["ファイルサーバー", "Fileforce"]},
+  {"company": "株式会社メルカリ", "case": "複数事業・サービスページ", "url": "https://about.mercari.com/", "expected_page_path_groups": [["/about/company/"], ["/about/about-us/"]], "expected_terms": ["フリマアプリ", "メルペイ"]},
+  {"company": "株式会社ZOZO", "case": "動的表示の可能性がある公式サイト", "url": "https://corp.zozo.com/", "expected_page_path_groups": [["/about/profile/"], ["/service/"]], "expected_terms": ["ファッションEC", "ZOZOTOWN"]}
+]

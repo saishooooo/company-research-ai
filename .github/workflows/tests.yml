@@ -1,0 +1,39 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Compile application modules
+        run: python -m compileall -q app.py analysis_core.py company_search.py site_fetcher.py report_quality.py usage_history.py scripts
+      - name: Smoke test the Cloud Run image
+        run: |
+          docker build -t company-research-ai:smoke .
+          docker run -d --rm --name company-ai-smoke -p 127.0.0.1:8080:8080 company-research-ai:smoke
+          trap 'docker stop -t 2 company-ai-smoke' EXIT
+          docker exec company-ai-smoke python -c 'import analysis_core, company_search, report_quality, site_fetcher, usage_history'
+          curl --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:8080/_stcore/health | grep -Fx ok
+          docker exec -i company-ai-smoke python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          app = AppTest.from_file("app.py", default_timeout=20)
+          app.user = {"is_logged_in": False}
+          app.run()
+          assert not app.exception, app.exception
+          assert any(button.label == "Googleでログイン" for button in app.button)
+          PY
